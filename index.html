@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>10 игр для двоих</title>
+<style>:root{--font-sans:system-ui,sans-serif;--color-text-secondary:#667085;--color-text-primary:#111827;--color-text-tertiary:#667085;--color-border-tertiary:#d0d5dd;--color-border-primary:#98a2b3;--color-background-primary:#fff;--border-radius-lg:12px}body{max-width:900px;margin:24px auto;padding:0 16px}</style></head><body>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font-sans)}
+#menu{padding:1rem 0}
+.lbl{font-size:11px;letter-spacing:.1em;color:var(--color-text-secondary);margin-bottom:1rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.card{border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);overflow:hidden;cursor:pointer;background:var(--color-background-primary);transition:transform .15s,border-color .15s}
+.card:hover{transform:translateY(-2px);border-color:var(--color-border-primary)}
+.cover{height:80px;display:flex;align-items:center;justify-content:center;font-size:30px;position:relative}
+.badge{position:absolute;bottom:6px;right:8px;font-size:9px;font-family:monospace;opacity:.7;color:#fff}
+.cinfo{padding:8px 10px 10px;border-top:0.5px solid var(--color-border-tertiary)}
+.ctitle{font-size:12px;font-weight:500;color:var(--color-text-primary);margin-bottom:2px}
+.cdesc{font-size:10px;color:var(--color-text-secondary);line-height:1.4;margin-bottom:6px}
+.ckeys{font-size:9px;color:var(--color-text-tertiary);font-family:monospace}
+#arena{display:none;padding:1rem 0}
+.back{font-size:12px;color:var(--color-text-secondary);cursor:pointer;border:none;background:none;margin-bottom:.75rem;display:flex;align-items:center;gap:4px;padding:0}
+.back:hover{color:var(--color-text-primary)}
+#gf{border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-lg);overflow:hidden;width:100%}
+canvas{display:block;width:100%;max-width:400px;margin:0 auto}
+.gkeys{text-align:center;font-size:10px;color:var(--color-text-secondary);font-family:monospace;margin-top:8px;line-height:1.8}
+</style>
+
+<div id="menu">
+  <div class="lbl">// 10 игр для двоих — придумано клодом</div>
+  <div class="grid" id="cardgrid"></div>
+</div>
+<div id="arena">
+  <button class="back" onclick="goMenu()"><i class="ti ti-arrow-left" aria-hidden="true"></i> все игры</button>
+  <div id="gf"></div>
+  <div class="gkeys" id="gkeys"></div>
+</div>
+
+<script>
+const GAMES=[
+  {id:'ink',title:'Чернила',bg:'#1a0030',emoji:'🖌️',desc:'Закрашивай поле своим цветом',keys:'WASD · стрелки'},
+  {id:'push',title:'Толкач',bg:'#001a10',emoji:'🥊',desc:'Вытолкни соперника за край',keys:'WS · стрелки ↑↓'},
+  {id:'bomb',title:'Бомбардир',bg:'#1a1000',emoji:'💣',desc:'Бросай бомбы — взрывай соперника',keys:'WD · стрелки ←→'},
+  {id:'snake2',title:'Два Червя',bg:'#000a1a',emoji:'🐍',desc:'Классика для двоих — не врежься',keys:'WASD · стрелки'},
+  {id:'laser',title:'Лазер',bg:'#0a001a',emoji:'🔴',desc:'Отражай луч к врагу зеркалом',keys:'WS · стрелки ↑↓'},
+  {id:'sumo',title:'Сумо',bg:'#1a0a00',emoji:'🏆',desc:'Столкни противника с платформы',keys:'AD · стрелки ←→'},
+  {id:'flag',title:'Флаг',bg:'#001a1a',emoji:'🚩',desc:'Захвати флаг и удержи 5 секунд',keys:'WASD · стрелки'},
+  {id:'pong',title:'Жёсткий Понг',bg:'#0a0a0a',emoji:'🏓',desc:'Понг с ускоряющимся мячом',keys:'WS · стрелки ↑↓'},
+  {id:'chain',title:'Цепи',bg:'#1a001a',emoji:'⛓️',desc:'Тяни соперника цепью — первый упавший проиграл',keys:'AD · стрелки ←→'},
+  {id:'light',title:'Световой след',bg:'#000a0a',emoji:'💡',desc:'Оставляй след — заставь врага врезаться',keys:'WASD · стрелки'},
+];
+
+const menu=document.getElementById('menu'),arena=document.getElementById('arena'),gf=document.getElementById('gf'),gkeys=document.getElementById('gkeys');
+let raf=null;
+
+const COLS=['#a855f7','#f97316'];
+
+GAMES.forEach(g=>{
+  const d=document.createElement('div');d.className='card';
+  d.innerHTML=`<div class="cover" style="background:${g.bg}"><span>${g.emoji}</span><span class="badge">${g.keys}</span></div><div class="cinfo"><div class="ctitle">${g.title}</div><div class="cdesc">${g.desc}</div></div>`;
+  d.onclick=()=>launch(g.id,g);
+  document.getElementById('cardgrid').appendChild(d);
+});
+
+function goMenu(){if(raf)cancelAnimationFrame(raf);raf=null;gf.innerHTML='';arena.style.display='none';menu.style.display='block';document.onkeydown=null;document.onkeyup=null;}
+
+const keys={};
+function setupKeys(){
+  document.onkeydown=e=>{keys[e.key]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();};
+  document.onkeyup=e=>{keys[e.key]=false;};
+}
+
+function mkC(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;gf.innerHTML='';gf.appendChild(c);return c;}
+
+function winScreen(ctx,W,H,who,restart){
+  ctx.fillStyle='rgba(0,0,0,.65)';ctx.fillRect(0,0,W,H);
+  ctx.fillStyle=COLS[who-1];ctx.font='bold 22px monospace';ctx.textAlign='center';
+  ctx.fillText('Игрок '+who+' победил!',W/2,H/2-10);
+  ctx.fillStyle='#94a3b8';ctx.font='12px monospace';ctx.fillText('Пробел = снова',W/2,H/2+16);
+  ctx.textAlign='left';
+  document.onkeydown=e=>{if(e.key===' '){setupKeys();restart();}};
+}
+
+function launch(id,g){
+  menu.style.display='none';arena.style.display='block';
+  gf.innerHTML='';gkeys.textContent='';
+  if(raf)cancelAnimationFrame(raf);raf=null;
+  setupKeys();
+  if(id==='ink')gameInk(g);
+  else if(id==='push')gamePush(g);
+  else if(id==='bomb')gameBomb(g);
+  else if(id==='snake2')gameSnake2(g);
+  else if(id==='laser')gameLaser(g);
+  else if(id==='sumo')gameSumo(g);
+  else if(id==='flag')gameFlag(g);
+  else if(id==='pong')gamePong(g);
+  else if(id==='chain')gameChain(g);
+  else if(id==='light')gameLight(g);
+}
+
+/* ── 1. ЧЕРНИЛА ── */
+function gameInk(g){
+  gkeys.textContent='Игрок 1: WASD  |  Игрок 2: стрелки';
+  const W=400,H=380,T=10,C=W/T,R=H/T,cv=mkC(W,H),ctx=cv.getContext('2d');
+  let board,p1,p2,winner,last;
+  function init(){board=new Uint8Array(C*R);p1={x:3,y:Math.floor(R/2),col:1};p2={x:C-4,y:Math.floor(R/2),col:2};winner=null;last=0;board[p1.y*C+p1.x]=1;board[p2.y*C+p2.x]=2;}
+  function mv(p,u,d,l,r){let nx=p.x,ny=p.y;if(keys[u])ny--;else if(keys[d])ny++;else if(keys[l])nx--;else if(keys[r])nx++;p.x=Math.max(0,Math.min(C-1,nx));p.y=Math.max(0,Math.min(R-1,ny));board[p.y*C+p.x]=p.col;}
+  function loop(ts){raf=requestAnimationFrame(loop);if(winner){winScreen(ctx,W,H,winner,init);return;}
+    if(ts-last>100){last=ts;mv(p1,'w','s','a','d');mv(p2,'ArrowUp','ArrowDown','ArrowLeft','ArrowRight');let s1=0,s2=0;for(let v of board){if(v===1)s1++;else if(v===2)s2++;}if(s1+s2>=C*R*.9)winner=s1>s2?1:2;}
+    for(let r=0;r<R;r++)for(let c=0;c<C;c++){const v=board[r*C+c];ctx.fillStyle=v===1?'#7c3aed':v===2?'#ea580c':'#111';ctx.fillRect(c*T,r*T,T,T);}
+    ctx.fillStyle='#e879f9';ctx.beginPath();ctx.arc(p1.x*T+5,p1.y*T+5,6,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#fdba74';ctx.beginPath();ctx.arc(p2.x*T+5,p2.y*T+5,6,0,Math.PI*2);ctx.fill();}
+  init();raf=requestAnimationFrame(loop);
+}
+
+/* ── 2. ТОЛКАЧ ── */
+function gamePush(g){
+  gkeys.textContent='Игрок 1: W=вверх S=вниз  |  Игрок 2: ↑↓  |  Толкни соперника за край!';
+  const W=400,H=300,cv=mkC(W,H),ctx=cv.getContext('2d');
+  let p1,p2,winner;
+  function init(){p1={x:100,y:H/2,vy:0,vx:0};p2={x:300,y:H/2,vy:0,vx:0};winner=null;}
+  function loop(){raf=requestAnimationFrame(loop);if(winner){winScreen(ctx,W,H,winner,init);return;}
+    if(keys['w'])p1.vy-=.5;if(keys['s'])p1.vy+=.5;if(keys['ArrowUp'])p2.vy-=.5;if(keys['ArrowDown'])p2.vy+=.5;
+    [p1,p2].forEach(p=>{p.vy*=.85;p.y+=p.vy;});
+    const dx=p2.x-p1.x,dy=p2.y-p1.y,dist=Math.sqrt(dx*dx+dy*dy);
+    if(dist<36){const nx=dx/dist,ny=dy/dist,force=2;p1.vx-=nx*force;p1.vy-=ny*force;p2.vx+=nx*force;p2.vy+=ny*force;}
+    [p1,p2].forEach(p=>{p.vx*=.9;p.x+=p.vx;p.y=Math.max(18,Math.min(H-18,p.y));});
+    if(p1.x<-20)winner=2;if(p1.x>W+20)winner=2;if(p2.x<-20)winner=1;if(p2.x>W+20)winner=1;
+    p1.x=Math.max(-20,p1.x);p2.x=Math.min(W+20,p2.x);
+    ctx.fillStyle='#001a10';ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#1f4a2a';ctx.fillRect(0,H/2-8,W,16);
+    ctx.fillStyle='#a855f7';ctx.beginPath();ctx.arc(p1.x,p1.y,16,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#f97316';ctx.beginPath();ctx.arc(p2.x,p2.y,16,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#fff';ctx.font='11px monospace';ctx.textAlign='center';ctx.fillText('← толкай →',W/2,H-10);ctx.textAlign='left';}
+  init();raf=requestAnimationFrame(loop);
+}
+
+/* ── 3. БОМБАРДИР ── */
+function gameBomb(g){
+  gkeys.textContent='Игрок 1: W=стрелять D=вправо  |  Игрок 2: ←=влево →=стрелять';
+  const W=400,H=300,cv=mkC(W,H),ctx=cv.getContext('2d');
+  let p1,p2,bombs,winner,hp1,hp2;
+  function init(){p1={x:40,y:H/2};p2={x:360,y:H/2};bombs=[];hp1=3;hp2=3;winner=null;}
+  let last1=0,last2=0;
+  function loop(ts){raf=requestAnimationFrame(loop);if(winner){winScreen(ctx,W,H,winner,init);return;}
+    if(keys['d']&&p1.x<W/2-20)p1.x+=2;if(keys['a']&&p1.x>20)p1.x-=2;
+    if(keys['ArrowLeft']&&p2.x>W/2+20)p2.x-=2;if(keys['ArrowRight']&&p2.x<W-20)p2.x+=2;
+    if(keys['w']&&ts-last1>600){bombs.push({x:p1.x,y:p1.y,vx:4,owner:1});last1=ts;}
+    if(keys['ArrowUp']&&ts-last2>600){bombs.push({x:p2.x,y:p2.y,vx:-4,owner:2});last2=ts;}
+    bombs.forEach(b=>{b.x+=b.vx;b.vy=(b.vy||0)+.15;b.y+=b.vy;});
+    bombs=bombs.filter(b=>{
+      if(b.owner===1&&Math.abs(b.x-p2.x)<16&&Math.abs(b.y-p2.y)<16){hp2--;if(hp2<=0)winner=1;return false;}
+      if(b.owner===2&&Math.abs(b.x-p1.x)<16&&Math.abs(b.y-p1.y)<16){hp1--;if(hp1<=0)winner=2;return false;}
+      return b.x>0&&b.x<W&&b.y<H;
+    });
+    ctx.fillStyle='#1a1000';ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#2a2000';ctx.fillRect(0,H-30,W,30);
+    ctx.strokeStyle='#333';ctx.setLineDash([10,10]);ctx.beginPath();ctx.moveTo(W/2,0);ctx.lineTo(W/2,H);ctx.stroke();ctx.setLineDash([]);
+    bombs.forEach(b=>{ctx.fillStyle=b.owner===1?'#fbbf24':'#34d399';ctx.beginPath();ctx.arc(b.x,b.y,5,0,Math.PI*2);ctx.fill();});
+    ctx.fillStyle='#a855f7';ctx.beginPath();ctx.arc(p1.x,p1.y,14,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#f97316';ctx.beginPath();ctx.arc(p2.x,p2.y,14,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#a855f7';ctx.font='13px monospace';ctx.fillText('♥'.repeat(hp1),8,20);
+    ctx.fillStyle='#f97316';ctx.textAlign='right';ctx.fillText('♥'.repeat(hp2),W-8,20);ctx.textAlign='left';}
+  init();raf=requestAnimationFrame(loop);
+}
+
+/* ── 4. ДВА ЧЕРВЯ ── */
+function gameSnake2(g){
+  gkeys.textContent='Игрок 1: WASD  |  Игрок 2: стрелки  |  Не врежься!';
+  const W=400,H=400,T=10,C=W/T,R=H/T,cv=mkC(W,H),ctx=cv.getContext('2d');
+  let s1,s2,d1,d2,nd1,nd2,food,winner,last;
+  function init(){s1=[{x:5,y:R/2}];s2=[{x:C-6,y:R/2}];d1={x:1,y:0};d2={x:-1,y:0};nd1={x:1,y:0};nd2={x:-1,y:0};food={x:Math.floor(C/2),y:Math.floor(R/2)};winner=null;last=0;}
+  function loop(ts){raf=requestAnimationFrame(loop);if(winner){winScreen(ctx,W,H,winner,init);return;}
+    if(keys['w']&&d1.y===0)nd1={x:0,y:-1};if(keys['s']&&d1.y===0)nd1={x:0,y:1};if(keys['a']&&d1.x===0)nd1={x:-1,y:0};if(keys['d']&&d1.x===0)nd1={x:1,y:0};
+    if(keys['ArrowUp']&&d2.y===0)nd2={x:0,y:-1};if(keys['ArrowDown']&&d2.y===0)nd2={x:0,y:1};if(keys['ArrowLeft']&&d2.x===0)nd2={x:-1,y:0};if(keys['ArrowRight']&&d2.x===0)nd2={x:1,y:0};
+    if(ts-last<110)return void draw();last=ts;d1=nd1;d2=nd2;
+    const h1={x:s1[0].x+d1.x,y:s1[0].y+d1.y},h2={x:s2[0].x+d2.x,y:s2[0].y+d2.y};
+    const dead1=h1.x<0||h1.x>=C||h1.y<0||h1.y>=R||[...s1,...s2].some(s=>s.x===h1.x&&s.y===h1.y);
+    const dead2=h2.x<0||h2.x>=C||h2.y<0||h2.y>=R||[...s2,...s1].some(s=>s.x===h2.x&&s.y===h2.y);
+    if(dead1&&dead2){winner=0;winScreen(ctx,W,H,1,init);return;}if(dead1){winner=2;}if(dead2)winner=1;
+    s1.unshift(h1);s2.unshift(h2);
+    if(h1.x===food.x&&h1.y===food.y)food={x:Math.floor(Math.random()*C),y:Math.floor(Math.random()*R)};else s1.pop();
+    if(h2.x===food.x&&h2.y===food.y)food={x:Math.floor(Math.random()*C),y:Math.floor(Math.random()*R)};else s2.pop();
+    draw();}
+  function draw(){ctx.fillStyle='#000a14';ctx.fillRect(0,0,W,H);
+    s1.forEach((s,i)=>{ctx.fillStyle=i===0?'#e879f9':'#7c3aed';ctx.fillRect(s.x*T+1,s.y*T+1,T-2,T-2);});
+    s2.forEach((s,i)=>{ctx.fillStyle=i===0?'#fdba74':'#ea580c';ctx.fillRect(s.x*T+1,s.y*T+1,T-2,T-2);});
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(food.x*T+T/2,food.y*T+T/2,T/2-1,0,Math.PI*2);ctx.fill();}
+  init();raf=requestAnimationFrame(loop);
+}
+
+/* ── 5. ЛАЗЕР ── */
+function gameLaser(g){
+  gkeys.textContent='Игрок 1: WS=двигать зеркало  |  Игрок 2: ↑↓=двигать зеркало';
+  const W=400,H=300,cv=mkC(W,H),ctx=cv.getContext('2d');
+  let m1,m2,hp1,hp2,winner,angle,bx,by,bdx,bdy;
+  function init(){m1={x:30,y:H/2};m2={x:W-30,y:H/2};hp1=5;hp2=5;winner=null;bx=W/2;by=H/2;bdx=3;bdy=2;}
+  function loop(){raf=requestAnimationFrame(loop);if(winner){winScreen(ctx,W,H,winner,init);return;}
+    if(keys['w']&&m1.y>20)m1.y-=3;if(keys['s']&&m1.y<H-20)m1.y+=3;
+    if(keys['ArrowUp']&&m2.y>20)m2.y-=3;if(keys['ArrowDown']&&m2.y<H-20)m2.y+=3;
+    bx+=bdx;by+=bdy;
+    if(by<5||by>H-5)bdy*=-1;
+    if(Math.abs(bx-m1.x)<12&&Math.abs(by-m1.y)<28){bdx=Math.abs(bdx);bdy+=(by-m1.y)*.05;}
+    if(Math.abs(bx-m2.x)<12&&Math.abs(by-m2.y)<28){bdx=-Math.abs(bdx);bdy+=(by-m2.y)*.05;}
+    if(bx<0){hp1--;bx=W/2;by=H/2;bdx=3;bdy=(Math.random()-.5)*3;if(hp1<=0)winner=2;}
+    if(bx>W){hp2--;bx=W/2;by=H/2;bdx=-3;bdy=(Math.random()-.5)*3;if(hp2<=0)winner=1;}
+    ctx.fillStyle='#0a001a';ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle='#4b2a6a';ctx.lineWidth=1;ctx.setLineDash([4,8]);ctx.beginPath();ctx.moveTo(W/2,0);ctx.lineTo(W/2,H);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='#a855f7';ctx.fillRect(m1.x-6,m1.y-24,12,48);
+    ctx.fillStyle='#f97316';ctx.fillRect(m2.x-6,m2.y-24,12,48);
+    ctx.fillStyle='#f0f';ctx.shadowColor='#f0f';ctx.shadowBlur=10;ctx.beginPath();ctx.arc(bx,by,6,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+    ctx.fillStyle='#a855f7';ctx.font='14px monospace';ctx.fillText('♥'.repeat(hp1),8,20);
+    ctx.fillStyle='#f97316';ctx.textAlign='right';ctx.fillText('♥'.repeat(hp2),W-8,20);ctx.textAlign='left';}
+  init();raf=requestAnimationFrame(loop);
+}
+
+/* ── 6. СУМО ── */
+function gameSumo(g){
+  gkeys.textContent='Игрок 1: AD  |  Игрок 2: ←→  |  Столкни соперника с круга!';
+  const W=400,H=340,cv=mkC(W,H),ctx=cv.getContext('2d');
+  const CX=W/2,CY=H/2,RING=110;
+  let p1,p2,winner,score1,score2;
+  function init(){p1={x:CX-50,y:CY,vx:0};p2={x:CX+50,y:CY,vx:0};winner=null;}
+  score1=0;score2=0;
+  function loop(){raf=requestAnimationFrame(loop);if(winner){winScreen(ctx,W,H,winner,()=>{score1=0;score2=0;init();});return;}
+    if(keys['a'])p1.vx-=.4;if(keys['d'])p1.vx+=.4;
+    if(keys['ArrowLeft'])p2.vx-=.4;if(keys['ArrowRight'])p2.vx+=.4;
+    [p1,p2].forEach(p=>{p.vx*=.88;p.x+=p.vx;});
+    const dx=p2.x-p1.x,dy=p2.y-p1.y,dist=Math.sqrt(dx*dx+dy*dy);
+    if(dist<36){const nx=dx/dist;p1.vx-=nx*2;p2.vx+=nx*2;}
+    [p1,p2].forEach((p,i)=>{const d=Math.sqrt((p.x-CX)**2+(p.y-CY)**2);if(d>RING){winner=i===0?2:1;}});
+    ctx.fillStyle='#1a0a00';ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#2d1a00';ctx.beginPath();ctx.arc(CX,CY,RING,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#6b3a00';ctx.lineWidth=3;ctx.beginPath();ctx.arc(CX,CY,RING,0,Math.PI*2);ctx.stroke();
+    ctx.fillStyle='#a855f7';ctx.beginPath();ctx.arc(p1.x,p1.y,18,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#f97316';ctx.beginPath();ctx.arc(p2.x,p2.y,18,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#fff';ctx.font='12px monospace';ctx.textAlign='center';ctx.fillText('Сумо',CX,20);ctx.textAlign='left';}
+  init();raf=requestAnimationFrame(loop);
+}
+
+/* ── 7. ФЛАГ ── */
+function gameFlag(g){
+  gkeys.textContent='Игрок 1: WASD  |  Игрок 2: стрелки  |  Держи флаг 5 секунд!';
+  const W=400,H=320,cv=mkC(W,H),ctx=cv.getContext('2d');
+  let p1,p2,flag,holder,holdTime,winner;
+  function init(){p1={x:60,y:H/2};p2={x:W-60,y:H/2};flag={x:W/2,y:H/2};holder=null;holdTime=0;winner=null;}
+  let last=0;
+  function loop(ts){raf=requestAnimationFrame(loop);if(winner){winScreen(ctx,W,H,winner,init);return;}
+    if(keys['w'])p1.y-=2;if(keys['s'])p1.y+=2;if(keys['a'])p1.x-=2;if(keys['d'])p1.x+=2;
+    if(keys['ArrowUp'])p2.y-=2;if(keys['ArrowDown'])p2.y+=2;if(keys['ArrowLeft'])p2.x-=2;if(keys['ArrowRight'])p2.x+=2;
+    [p1,p2].forEach(p=>{p.x=Math.max(12,Math.min(W-12,p.x));p.y=Math.max(12,Math.min(H-12,p.y));});
+    if(holder===null){
+      if(Math.hypot(p1.x-flag.x,p1.y-flag.y)<20){holder=1;holdTime=ts;}
+      if(Math.hypot(p2.x-flag.x,p2.y-flag.y)<20){holder=2;holdTime=ts;}
+    } else {
+      const carrier=holder===1?p1:p2,stealer=holder===1?p2:p1;
+      flag.x=carrier.x;flag.y=carrier.y;
+      if(Math.hypot(stealer.x-carrier.x,stealer.y-carrier.y)<24){holder=holder===1?2:1;holdTime=ts;}
+      if(ts-holdTime>=5000)winner=holder;
+    }
+    ctx.fillStyle='#001a1a';ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#fde68a';ctx.beginPath();ctx.arc(flag.x,flag.y,10,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#a855f7';ctx.beginPath();ctx.arc(p1.x,p1.y,14,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#f97316';ctx.beginPath();ctx.arc(p2.x,p2.y,14,0,Math.PI*2);ctx.fill();
+    if(holder){const t=Math.min((ts-holdTime)/5000,1);ctx.fillStyle=holder===1?'#a855f7':'#f97316';ctx.fillRect(0,H-8,W*t,8);}
+    ctx.fillStyle='#fff';ctx.font='11px monospace';ctx.textAlign='center';ctx.fillText(holder?'держит игрок '+holder+': '+((5000-(ts-holdTime))/1000).toFixed(1)+'с':'флаг свободен',W/2,18);ctx.textAlign='left';}
+  init();raf=requestAnimationFrame(loop);
+}
+
+/* ── 8. ПОНГ ── */
+function gamePong(g){
+  gkeys.textContent='Игрок 1: WS  |  Игрок 2: ↑↓';
+  const W=400,H=300,cv=mkC(W,H),ctx=cv.getContext('2d');
+  let y1,y2,bx,by,bdx,bdy,s1,s2,winner;
+  function init(){y1=H/2;y2=H/2;bx=W/2;by=H/2;bdx=3.5;bdy=2;s1=0;s2=0;winner=null;}
+  function loop(){raf=requestAnimationFrame(loop);if(winner){winScreen(ctx,W,H,winner,init);return;}
+    if(keys['w'])y1-=4;if(keys['s'])y1+=4;if(keys['ArrowUp'])y2-=4;if(keys['ArrowDown'])y2+=4;
+    y1=Math.max(30,Math.min(H-30,y1));y2=Math.max(30,Math.min(H-30,y2));
+    bx+=bdx;by+=bdy;
+    if(by<6||by>H-6)bdy*=-1;
+    if(bx<22&&Math.abs(by-y1)<35){bdx=Math.abs(bdx)*1.05;bdy+=(by-y1)*.08;}
+    if(bx>W-22&&Math.abs(by-y2)<35){bdx=-Math.abs(bdx)*1.05;bdy+=(by-y2)*.08;}
+    if(bx<0){s2++;bx=W/2;by=H/2;bdx=3.5;bdy=(Math.random()-.5)*3;if(s2>=7)winner=2;}
+    if(bx>W){s1++;bx=W/2;by=H/2;bdx=-3.5;bdy=(Math.random()-.5)*3;if(s1>=7)winner=1;}
+    ctx.fillStyle='#0a0a0a';ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle='#1f1f1f';ctx.setLineDash([8,8]);ctx.beginPath();ctx.moveTo(W/2,0);ctx.lineTo(W/2,H);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='#a855f7';ctx.fillRect(14,y1-34,10,68);
+    ctx.fillStyle='#f97316';ctx.fillRect(W-24,y2-34,10,68);
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(bx,by,6,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#fff';ctx.font='20px monospace';ctx.textAlign='center';ctx.fillText(s1+' : '+s2,W/2,24);ctx.textAlign='left';}
+  init();raf=requestAnimationFrame(loop);
+}
+
+/* ── 9. ЦЕПИ ── */
+function gameChain(g){
+  gkeys.textContent='Игрок 1: AD  |  Игрок 2: ←→  |  Не упади с платформы!';
+  const W=400,H=320,cv=mkC(W,H),ctx=cv.getContext('2d');
+  const PY=H-60,PW=300,PX=(W-PW)/2;
+  let p1,p2,winner;
+  function init(){p1={x:PX+80,y:PY-16,vx:0};p2={x:PX+PW-80,y:PY-16,vx:0};winner=null;}
+  function loop(){raf=requestAnimationFrame(loop);if(winner){winScreen(ctx,W,H,winner,init);return;}
+    if(keys['a'])p1.vx-=.35;if(keys['d'])p1.vx+=.35;
+    if(keys['ArrowLeft'])p2.vx-=.35;if(keys['ArrowRight'])p2.vx+=.35;
+    const dx=p2.x-p1.x,dist=Math.abs(dx),CHAIN=120;
+    if(dist>CHAIN){const pull=(dist-CHAIN)*.03*Math.sign(dx);p1.vx+=pull;p2.vx-=pull;}
+    [p1,p2].forEach(p=>{p.vx*=.84;p.x+=p.vx;});
+    if(p1.x<PX-30||p1.x>PX+PW+30)winner=2;
+    if(p2.x<PX-30||p2.x>PX+PW+30)winner=1;
+    ctx.fillStyle='#1a001a';ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#3b1f3b';ctx.fillRect(PX,PY,PW,20);
+    ctx.strokeStyle='#888';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.lineTo(p2.x,p2.y);ctx.stroke();
+    ctx.fillStyle='#a855f7';ctx.beginPath();ctx.arc(p1.x,p1.y,16,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#f97316';ctx.beginPath();ctx.arc(p2.x,p2.y,16,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#666';ctx.font='10px monospace';ctx.textAlign='center';ctx.fillText('— цепь —',W/2,p1.y-8);ctx.textAlign='left';}
+  init();raf=requestAnimationFrame(loop);
+}
+
+/* ── 10. СВЕТОВОЙ СЛЕД ── */
+function gameLight(g){
+  gkeys.textContent='Игрок 1: WASD  |  Игрок 2: стрелки  |  Заставь врага врезаться в след!';
+  const W=400,H=380,T=8,C=Math.floor(W/T),R=Math.floor(H/T),cv=mkC(W,H),ctx=cv.getContext('2d');
+  let board,p1,p2,d1,d2,nd1,nd2,winner,last;
+  function init(){board=new Uint8Array(C*R);p1={x:Math.floor(C/4),y:Math.floor(R/2)};p2={x:Math.floor(3*C/4),y:Math.floor(R/2)};d1={x:1,y:0};d2={x:-1,y:0};nd1={x:1,y:0};nd2={x:-1,y:0};winner=null;last=0;board[p1.y*C+p1.x]=1;board[p2.y*C+p2.x]=2;}
+  function loop(ts){raf=requestAnimationFrame(loop);if(winner){winScreen(ctx,W,H,winner,init);return;}
+    if(keys['w']&&d1.y===0)nd1={x:0,y:-1};if(keys['s']&&d1.y===0)nd1={x:0,y:1};if(keys['a']&&d1.x===0)nd1={x:-1,y:0};if(keys['d']&&d1.x===0)nd1={x:1,y:0};
+    if(keys['ArrowUp']&&d2.y===0)nd2={x:0,y:-1};if(keys['ArrowDown']&&d2.y===0)nd2={x:0,y:1};if(keys['ArrowLeft']&&d2.x===0)nd2={x:-1,y:0};if(keys['ArrowRight']&&d2.x===0)nd2={x:1,y:0};
+    if(ts-last<80)return void draw();last=ts;d1=nd1;d2=nd2;
+    const h1={x:p1.x+d1.x,y:p1.y+d1.y},h2={x:p2.x+d2.x,y:p2.y+d2.y};
+    const die1=h1.x<0||h1.x>=C||h1.y<0||h1.y>=R||board[h1.y*C+h1.x]>0;
+    const die2=h2.x<0||h2.x>=C||h2.y<0||h2.y>=R||board[h2.y*C+h2.x]>0;
+    if(die1&&die2)winner=0;else if(die1)winner=2;else if(die2)winner=1;
+    if(!die1){p1.x=h1.x;p1.y=h1.y;board[p1.y*C+p1.x]=1;}
+    if(!die2){p2.x=h2.x;p2.y=h2.y;board[p2.y*C+p2.x]=2;}
+    draw();}
+  function draw(){ctx.fillStyle='#000a0a';ctx.fillRect(0,0,W,H);
+    for(let r=0;r<R;r++)for(let c=0;c<C;c++){const v=board[r*C+c];if(v===1){ctx.fillStyle='#7c3aed';ctx.fillRect(c*T,r*T,T,T);}else if(v===2){ctx.fillStyle='#ea580c';ctx.fillRect(c*T,r*T,T,T);}}
+    ctx.fillStyle='#e879f9';ctx.beginPath();ctx.arc(p1.x*T+T/2,p1.y*T+T/2,T/2+2,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#fdba74';ctx.beginPath();ctx.arc(p2.x*T+T/2,p2.y*T+T/2,T/2+2,0,Math.PI*2);ctx.fill();}
+  init();raf=requestAnimationFrame(loop);
+}
+</script>
+
+</body></html>
